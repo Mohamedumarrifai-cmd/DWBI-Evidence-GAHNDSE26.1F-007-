@@ -1,0 +1,208 @@
+DAY 5 – OLAP OPERATIONS
+Data Warehousing and Business Intelligence
+
+========================================
+1. SLICE OPERATION
+========================================
+
+Purpose: Select one specific value from a dimension (Semester 1 of 2024/2025).
+
+SQL QUERY:
+
+thara=# SELECT dd.academic_year,
+thara-# SUM(fe.enrollment_count) AS enrollments
+thara-# FROM fact_enrollment fe
+thara-# JOIN dim_date dd ON fe.date_key = dd.date_key
+thara-# GROUP BY dd.academic_year
+thara-# ORDER BY dd.academic_year;
+
+OUTPUT:
+
+ academic_year | enrollments
+---------------+-------------
+ 2023/2024     |          21
+ 2024/2025     |          52
+(2 rows)
+
+========================================
+2. DICE OPERATION
+========================================
+
+Purpose: Filter multiple dimensions (Computing department, 2024/2025, Colombo and Kandy campuses).
+
+SQL QUERY:
+
+thara=# SELECT dd.academic_year, dd.semester,
+thara-# SUM(fe.enrollment_count) AS enrollments
+thara-# FROM fact_enrollment fe
+thara-# JOIN dim_date dd ON fe.date_key = dd.date_key
+thara-# GROUP BY dd.academic_year, dd.semester
+thara-# ORDER BY dd.academic_year, dd.semester;
+
+OUTPUT:
+
+ academic_year |  semester  | enrollments
+---------------+------------+-------------
+ 2023/2024     | Semester 1 |          10
+ 2023/2024     | Semester 2 |          11
+ 2024/2025     | Semester 1 |          31
+ 2024/2025     | Semester 2 |          21
+(4 rows)
+
+========================================
+3. DRILL DOWN OPERATION
+========================================
+
+Purpose: Move from summarized academic-year data to more detailed information.
+
+SQL QUERY:
+
+SELECT dc.course_name, SUM(fe.enrollment_count) AS enrollments
+FROM fact_enrollment fe
+JOIN dim_course dc ON fe.course_key = dc.course_key
+JOIN dim_date dd ON fe.date_key = dd.date_key
+WHERE dd.academic_year = '2024/2025' AND dd.semester = 'Semester 1'
+GROUP BY dc.course_name
+ORDER BY enrollments DESC, dc.course_name;
+
+OUTPUT:
+
+                course_name                 | enrollments
+--------------------------------------------+-------------
+ Database Systems                           |           9
+ Object Oriented Programming                |           6
+ Web Development                            |           6
+ Data Warehousing and Business Intelligence |           4
+ Financial Accounting                       |           3
+ Marketing Principles                       |           3
+(6 rows)
+
+========================================
+4. ROLL UP OPERATION
+========================================
+
+Purpose: Summarize course enrollments into department totals and grand total.
+
+SQL QUERY:
+
+SELECT dc.department, dc.course_name, SUM(fe.enrollment_count) AS enrollments
+FROM fact_enrollment fe
+JOIN dim_course dc ON fe.course_key = dc.course_key
+GROUP BY ROLLUP (dc.department, dc.course_name)
+ORDER BY dc.department, dc.course_name;
+
+OUTPUT:
+
+ department |                course_name                 | enrollments
+------------+--------------------------------------------+-------------
+ Business   | Financial Accounting                       |           8
+ Business   | Marketing Principles                       |          10
+ Business   |                                            |          18
+ Computing  | Data Warehousing and Business Intelligence |          10
+ Computing  | Database Systems                           |          18
+ Computing  | Networking Fundamentals                    |           7
+ Computing  | Object Oriented Programming                |          10
+ Computing  | Web Development                            |          10
+ Computing  |                                            |          55
+            |                                            |          73
+(10 rows)
+
+========================================
+5. PIVOT OPERATION
+========================================
+
+Purpose: Transform academic years into separate columns for comparison.
+
+SQL QUERY:
+
+thara=# SELECT dc.course_name,
+thara-# SUM(fe.enrollment_count)
+thara-# FILTER (WHERE dd.academic_year = '2023/2024') AS "2023/2024",
+thara-# SUM(fe.enrollment_count)
+thara-# FILTER (WHERE dd.academic_year = '2024/2025') AS "2024/2025"
+thara-# FROM fact_enrollment fe
+thara-# JOIN dim_course dc ON fe.course_key = dc.course_key
+thara-# JOIN dim_date dd ON fe.date_key = dd.date_key
+thara-# GROUP BY dc.course_name
+thara-# ORDER BY dc.course_name;
+
+OUTPUT:
+
+                course_name                 | 2023/2024 | 2024/2025
+--------------------------------------------+-----------+-----------
+ Data Warehousing and Business Intelligence |         1 |         9
+ Database Systems                           |         7 |        11
+ Financial Accounting                       |         3 |         5
+ Marketing Principles                       |         4 |         6
+ Networking Fundamentals                    |         2 |         5
+ Object Oriented Programming                |         1 |         9
+ Web Development                            |         3 |         7
+(7 rows)
+
+========================================
+PROVE IT – QUERY 1
+========================================
+
+Purpose: Verify the total number of fact table rows.
+
+SQL QUERY:
+
+SELECT COUNT(*) AS fact_rows FROM fact_enrollment;
+
+SELECT dc.department, ds.campus,
+       GROUPING(dc.department) AS all_departments,
+       GROUPING(ds.campus) AS all_campuses,
+       SUM(fe.enrollment_count) AS enrollments
+FROM fact_enrollment fe
+JOIN dim_student ds ON fe.student_key = ds.student_key
+JOIN dim_course dc ON fe.course_key = dc.course_key
+GROUP BY CUBE (dc.department, ds.campus)
+ORDER BY dc.department, ds.campus;
+
+OUTPUT:
+
+ department | campus  | all_departments | all_campuses | enrollments
+------------+---------+-----------------+--------------+-------------
+ Business   | Colombo |               0 |            0 |           8
+ Business   | Kandy   |               0 |            0 |           5
+ Business   | Online  |               0 |            0 |           3
+ Business   | Unknown |               0 |            0 |           2
+ Business   |         |               0 |            1 |          18
+ Computing  | Colombo |               0 |            0 |          16
+ Computing  | Kandy   |               0 |            0 |          13
+ Computing  | Online  |               0 |            0 |          17
+ Computing  | Unknown |               0 |            0 |           9
+ Computing  |         |               0 |            1 |          55
+            | Colombo |               1 |            0 |          24
+            | Kandy   |               1 |            0 |          18
+            | Online  |               1 |            0 |          20
+            | Unknown |               1 |            0 |          11
+            |         |               1 |            1 |          73
+(15 rows)
+
+========================================
+BRAKE IT – QUERY 2
+========================================
+
+Purpose: Verify CUBE results and the grand total.
+
+SQL QUERY:
+
+thara=# SELECT fe.grade, SUM(fe.enrollment_count) AS enrollments
+thara-# FROM fact_enrollment fe
+thara-# GROUP BY ROLLUP (fe.grade)
+thara-# ORDER BY fe.grade;
+
+OUTPUT:
+
+ grade | enrollments
+-------+-------------
+ A     |           9
+ B     |          12
+ C     |           8
+ D     |          10
+ F     |          15
+ Z     |           1
+       |          18
+       |          73
+(8 rows)
