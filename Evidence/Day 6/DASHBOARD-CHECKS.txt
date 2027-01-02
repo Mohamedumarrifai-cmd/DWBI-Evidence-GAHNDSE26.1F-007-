@@ -1,0 +1,92 @@
+DAY 6 - DASHBOARD CHECKS
+Data Warehousing and Business Intelligence
+Thara - Dean's Dashboard
+
+STEP 14 - TOTAL ENROLLMENTS AND MISSING GRADES
+The same verification query was executed in Prove It (Query 2).
+Actual result from that execution:
+ total_enrollments | missing_grades
+-------------------+----------------
+                73 |              4
+(1 row)
+
+
+STEP 18 - ACADEMIC YEAR VERIFICATION
+
+SET search_path TO warehouse;
+
+SELECT dd.academic_year,
+       SUM(fe.enrollment_count) AS total_enrollments,
+       COUNT(*) FILTER (
+           WHERE fe.grade IS NULL
+           AND dd.full_date < '2025-02-01'
+       ) AS missing_grades
+FROM fact_enrollment fe
+JOIN dim_date dd ON fe.date_key = dd.date_key
+GROUP BY dd.academic_year
+ORDER BY dd.academic_year;
+
+ academic_year | total_enrollments | missing_grades
+---------------+-------------------+----------------
+ 2023/2024     |                21 |              0
+ 2024/2025     |                52 |              4
+(2 rows)
+
+
+
+STEP 19 - DEPARTMENT VERIFICATION
+
+SELECT dc.department,
+       SUM(fe.enrollment_count) AS total_enrollments,
+       COUNT(*) FILTER (
+           WHERE fe.grade IS NULL
+           AND dd.full_date < '2025-02-01'
+       ) AS missing_grades
+FROM fact_enrollment fe
+JOIN dim_course dc ON fe.course_key = dc.course_key
+JOIN dim_date dd ON fe.date_key = dd.date_key
+GROUP BY dc.department
+ORDER BY dc.department;
+
+ department | total_enrollments | missing_grades
+------------+-------------------+----------------
+ Business   |                18 |              0
+ Computing  |                55 |              4
+(2 rows)
+
+
+
+PROVE IT - QUERY 1: CAMPUS ENROLLMENTS
+
+SELECT ds.campus,
+       SUM(fe.enrollment_count) AS enrollments
+FROM fact_enrollment fe
+JOIN dim_student ds ON fe.student_key = ds.student_key
+GROUP BY ROLLUP (ds.campus)
+ORDER BY ds.campus;
+
+ campus  | enrollments
+---------+-------------
+ Colombo |          24
+ Kandy   |          18
+ Online  |          20
+ Unknown |          11
+         |          73
+(5 rows)
+
+
+
+PROVE IT - QUERY 2: TOTAL ENROLLMENTS AND MISSING GRADES
+
+SELECT SUM(fe.enrollment_count) AS total_enrollments,
+       COUNT(*) FILTER (
+           WHERE fe.grade IS NULL
+           AND dd.full_date < '2025-02-01'
+       ) AS missing_grades
+FROM fact_enrollment fe
+JOIN dim_date dd ON fe.date_key = dd.date_key;
+
+ total_enrollments | missing_grades
+-------------------+----------------
+                73 |              4
+(1 row)
